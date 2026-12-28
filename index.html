@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#7c3aed">
+<title>ADHS Orga-Cockpit</title>
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22ADHS%20Orga-Cockpit%22%2C%22short_name%22%3A%22Cockpit%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%7D">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root { --vio:#7c3aed; --vio-dark:#5b21b6; --bg:#f5f3ff; --card:#fff; --txt:#1e293b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: linear-gradient(180deg,#f8fafc,var(--bg)); color: var(--txt); min-height: 100vh; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 16px; padding-bottom: 80px; }
+  header { text-align: center; margin-bottom: 18px; }
+  h1 { font-size: 1.5rem; color: #4c1d95; }
+  .sub { font-size: .8rem; color: #64748b; margin-top: 4px; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 18px; }
+  nav button { border: none; border-radius: 999px; padding: 10px 16px; font-weight: 600; font-size: .85rem; cursor: pointer; background: #ede9fe; color: #5b21b6; }
+  nav button.active { background: var(--vio); color: #fff; box-shadow: 0 2px 8px rgba(124,58,237,.35); }
+  .card { background: var(--card); border-radius: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.07); border: 1px solid #e2e8f0; padding: 20px; margin-bottom: 14px; }
+  .card h2 { font-size: 1.05rem; margin-bottom: 10px; }
+  .hint { font-size: .75rem; color: #94a3b8; margin-bottom: 12px; }
+  input[type=text] { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
+  input[type=text]:focus { outline: none; border-color: var(--vio); box-shadow: 0 0 0 3px rgba(124,58,237,.15); }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .prio-num { width: 26px; height: 26px; border-radius: 50%; background: #ede9fe; color: #5b21b6; font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .btn { border: none; border-radius: 999px; padding: 10px 20px; font-weight: 600; cursor: pointer; background: var(--vio); color: #fff; font-size: .9rem; }
+  .btn:hover { background: var(--vio-dark); }
+  .btn.ghost { background: #ede9fe; color: #5b21b6; }
+  .btn.green { background: #10b981; }
+  input[type=range] { width: 100%; accent-color: var(--vio); }
+  .energie { font-size: 2.2rem; font-weight: 800; color: var(--vio); min-width: 60px; text-align: center; }
+  .chip { display: inline-block; border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 700; margin-bottom: 12px; }
+  .chip.heute { background: #ffe4e6; color: #9f1239; }
+  .chip.spaeter { background: #fef3c7; color: #92400e; }
+  .chip.parkplatz { background: #e0f2fe; color: #075985; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 6px 0; flex-wrap: wrap; }
+  .item .txt { flex: 1; font-size: .9rem; min-width: 120px; }
+  .item.done .txt { text-decoration: line-through; color: #94a3b8; }
+  .item select { font-size: .72rem; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px; }
+  .del { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: .95rem; }
+  .del:hover { color: #e11d48; }
+  .timer { font-size: 3.8rem; font-weight: 800; color: var(--vio); text-align: center; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: #ede9fe; border-radius: 999px; overflow: hidden; margin: 14px 0; }
+  .bar > div { height: 100%; background: var(--vio); transition: width .3s; }
+  .center { text-align: center; }
+  .big-task { font-size: 1.15rem; font-weight: 700; color: #4c1d95; text-align: center; padding: 8px 0; min-height: 38px; }
+  .status { position: fixed; bottom: 0; left: 0; right: 0; background: #4c1d95; color: #fff; font-size: .78rem; text-align: center; padding: 10px; }
+  .status button { margin-left: 12px; }
+  .hidden { display: none; }
+  #login-view { text-align: center; padding-top: 8vh; }
+  #login-view .card { max-width: 420px; margin: 0 auto; }
+  .google-btn { display: inline-flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 12px 20px; font-size: .95rem; font-weight: 600; color: #3c4043; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .google-btn:hover { background: #f8f9fa; }
+</style>
+</head>
+<body>
+
+<div id="login-view" class="wrap">
+  <div class="card">
+    <h1>🧠 ADHS Orga-Cockpit</h1>
+    <p class="hint" style="margin:14px 0 20px">Deine Daten werden verschlüsselt übertragen und ausschließlich in deinem eigenen Google-Konto gespeichert (versteckter App-Ordner in Google Drive).</p>
+    <button class="google-btn" onclick="signIn()">
+      <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.19 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.9-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 14.53 0 19.16 0 24s.92 9.47 2.56 13.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+      Mit Google anmelden
+    </button>
+    <p class="hint" id="login-error" style="color:#e11d48; margin-top:12px"></p>
+  </div>
+</div>
+
+<div id="app-view" class="wrap hidden">
+  <header>
+    <h1>🧠 ADHS Orga-Cockpit</h1>
+    <p class="sub" id="user-name"></p>
+  </header>
+  <nav>
+    <button data-tab="tagesstart" class="active" onclick="showTab('tagesstart')">☀️ Tagesstart</button>
+    <button data-tab="braindump" onclick="showTab('braindump')">🧺 Brain Dump</button>
+    <button data-tab="fokus" onclick="showTab('fokus')">🎯 Fokus</button>
+    <button data-tab="paralyse" onclick="showTab('paralyse')">⚡ Paralyse</button>
+  </nav>
+
+  <!-- TAGESSTART -->
+  <section id="tab-tagesstart">
+    <div class="card">
+      <h2>Wie ist deine Energie heute?</h2>
+      <div class="row">
+        <input type="range" id="energie" min="1" max="10" value="5" oninput="onEnergie()">
+        <span class="energie" id="energie-wert">5</span>
+      </div>
+      <p class="hint" id="energie-tip"></p>
+    </div>
+    <div class="card">
+      <h2>Maximal 3 Prioritäten für heute</h2>
+      <p class="hint">Weniger ist mehr.</p>
+      <div class="row"><span class="prio-num">1</span><input type="text" id="prio0" placeholder="Priorität 1…" oninput="autoSave()"></div>
+      <div class="row"><span class="prio-num">2</span><input type="text" id="prio1" placeholder="Priorität 2…" oninput="autoSave()"></div>
+      <div class="row"><span class="prio-num">3</span><input type="text" id="prio2" placeholder="Priorität 3…" oninput="autoSave()"></div>
+    </div>
+  </section>
+
+  <!-- BRAIN DUMP -->
+  <section id="tab-braindump" class="hidden">
+    <div class="card">
+      <h2>Alles raus: Was kreist gerade im Kopf?</h2>
+      <p class="hint">Ohne Sortieren eintippen – Kategorien kommen danach.</p>
+      <div class="row">
+        <input type="text" id="bd-input" placeholder="z. B. Zahnarzt Emma, Geschenk für Oma, Katzenfutter…" onkeydown="if(event.key==='Enter')addBD()">
+        <button class="btn" onclick="addBD()">+</button>
+      </div>
+    </div>
+    <div class="card" id="bd-kat-heute"></div>
+    <div class="card" id="bd-kat-spaeter"></div>
+    <div class="card" id="bd-kat-parkplatz"></div>
+  </section>
+
+  <!-- FOKUS -->
+  <section id="tab-fokus" class="hidden">
+    <div class="card center">
+      <h2>Ein Ziel, 25 Minuten.</h2>
+      <input type="text" id="fokus-ziel" placeholder="Woran arbeitest du in den nächsten 25 Min?" style="margin-bottom:14px" oninput="autoSave()">
+      <div class="timer" id="timer">25:00</div>
+      <div class="bar"><div id="timer-bar" style="width:0%"></div></div>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="fokus-btn" onclick="toggleFokus()">Start</button>
+        <button class="btn ghost" onclick="resetFokus()">Zurücksetzen</button>
+      </div>
+      <p id="fokus-fertig" class="hint hidden" style="color:#10b981;font-weight:700">✅ Fertig! Wie ist dein Fortschritt?</p>
+    </div>
+  </section>
+
+  <!-- PARALYSE -->
+  <section id="tab-paralyse" class="hidden">
+    <div class="card center">
+      <h2>Nur eine winzige Sache. 2 Minuten.</h2>
+      <p class="hint">Kein Denken, kein Sortieren. Einfach machen.</p>
+      <p class="big-task" id="paralyse-task"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn" onclick="wuerfeln()">⚡ 2-Minuten-Aufgabe</button>
+        <button class="btn green hidden" id="paralyse-done" onclick="paralyseDone()">✓ Erledigt</button>
+      </div>
+      <p class="hint" id="paralyse-count" style="color:#059669;font-weight:700"></p>
+    </div>
+  </section>
+</div>
+
+<div class="status hidden" id="status-bar">
+  <span id="status-text"></span>
+  <button class="btn ghost" style="padding:4px 12px;font-size:.75rem" onclick="signOut()">Abmelden</button>
+</div>
+
+<script>
+/* ============================================================
+ * KONFIGURATION: Hier deine OAuth Client-ID einfügen (Schritt 4)
+ * ============================================================ */
+const CLIENT_ID = "306074667431-umakbphtr4pkcb6tl7635m5ibs7shc2h.apps.googleusercontent.com";
+const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+const FILE_NAME = "cockpit-data.json";
+
+const KATEGORIEN = [
+  { key: "heute", label: "Heute wichtig" },
+  { key: "spaeter", label: "Später erledigen" },
+  { key: "parkplatz", label: "Ideen / Parkplatz" },
+];
+
+const PARALYSE_TASKS = [
+  "Ein Glas Wasser trinken", "Spülmaschine ausräumen", "Eine Fläche freiräumen",
+  "10 Gegenstände an ihren Platz bringen", "Katzen-Wasser auffüllen",
+  "5 E-Mails löschen oder archivieren", "Wäsche sortieren, nur eine Sorte",
+  "Handy-Bilder löschen (nur 5)", "Müll rausbringen", "Fenster auf, 5 Min Pause mit Tee"
+];
+
+let accessToken = null;
+let tokenClient = null;
+let fileId = null;
+let data = { energie: 5, prios: ["", "", ""], braindump: [], fokusZiel: "", paralyseCount: 0 };
+let saveTimeout = null;
+let timerInterval = null;
+let sekunden = 25 * 60;
+let laufend = false;
+
+/* ---------- GOOGLE ANMELDUNG ---------- */
+function initGsi() {
+  if (!window.google || !google.accounts || !google.accounts.oauth2) {
+    setTimeout(initGsi, 200);
+    return;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPE,
+    callback: (resp) => {
+      if (resp.error) {
+        document.getElementById("login-error").textContent = "Anmeldung fehlgeschlagen: " + resp.error;
+        return;
+      }
+      accessToken = resp.access_token;
+      startApp();
+    },
+  });
+}
+setTimeout(initGsi, 300);
+
+function signIn() {
+  if (CLIENT_ID.startsWith("HIER_DEINE")) {
+    document.getElementById("login-error").textContent =
+      "Bitte zuerst deine Google Client-ID in der Datei einfügen (siehe Anleitung, Schritt 4).";
+    return;
+  }
+  tokenClient.requestAccessToken({ prompt: "" });
+}
+
+function signOut() {
+  if (accessToken && window.google && google.accounts.oauth2) {
+    google.accounts.oauth2.revoke(accessToken, () => {});
+  }
+  location.reload();
+}
+
+async function api(url, options = {}) {
+  options.headers = Object.assign(options.headers || {}, { Authorization: "Bearer " + accessToken });
+  const r = await fetch(url, options);
+  if (r.status === 401) {
+    tokenClient.requestAccessToken({ prompt: "" });
+    throw new Error("Token abgelaufen, bitte kurz warten und erneut versuchen.");
+  }
+  if (!r.ok) throw new Error("Google API Fehler: " + r.status);
+  return r;
+}
+
+/* ---------- SPEICHERN IN GOOGLE DRIVE (App-Ordner) ---------- */
+async function findFile() {
+  const r = await api("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%22" + encodeURIComponent(FILE_NAME) + "%22&fields=files(id)");
+  const j = await r.json();
+  return j.files && j.files.length ? j.files[0].id : null;
+}
+
+async function loadData() {
+  fileId = await findFile();
+  if (!fileId) return; /* noch keine Daten */
+  const r = await api("https://www.googleapis.com/drive/v3/files/" + fileId + "?alt=media");
+  const j = await r.json();
+  data = Object.assign(data, j);
+}
+
+async function saveData() {
+  setStatus("Speichert in Google…");
+  try {
+    const body = JSON.stringify(data);
+    if (!fileId) {
+      const meta = { name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" };
+      const form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+      form.append("file", new Blob([body], { type: "application/json" }));
+      const r = await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", { method: "POST", body: form });
+      const j = await r.json();
+      fileId = j.id;
+    } else {
+      await api("https://www.googleapis.com/upload/drive/v3/files/" + fileId + "?uploadType=media", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: body,
+      });
+    }
+    setStatus("Gespeichert ✓", 2500);
+  } catch (e) {
+    setStatus("Fehler beim Speichern: " + e.message, 4000);
+  }
+}
+
+function autoSave() {
+  collectFromUI();
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveData, 800);
+}
+
+/* ---------- APP ---------- */
+async function startApp() {
+  document.getElementById("login-view").classList.add("hidden");
+  document.getElementById("app-view").classList.remove("hidden");
+  document.getElementById("status-bar").classList.remove("hidden");
+  setStatus("Lädt Daten aus Google…");
+  try {
+    await loadData();
+  } catch (e) {
+    setStatus("Fehler beim Laden: " + e.message, 4000);
+  }
+  try {
+    const r = await api("https://www.googleapis.com/oauth2/v3/userinfo");
+    const j = await r.json();
+    document.getElementById("user-name").textContent = "Angemeldet als " + (j.email || "");
+  } catch (e) {}
+  renderAll();
+  setStatus("Verbunden mit deinem Google-Konto ✓", 3000);
+}
+
+function setStatus(text, hideAfter) {
+  const el = document.getElementById("status-text");
+  el.textContent = text;
+  if (hideAfter) setTimeout(() => { if (el.textContent === text) el.textContent = "Verbunden mit deinem Google-Konto"; }, hideAfter);
+}
+
+function showTab(tab) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  ["tagesstart", "braindump", "fokus", "paralyse"].forEach((t) =>
+    document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab)
+  );
+}
+
+/* ---------- TAGESSTART ---------- */
+function onEnergie() {
+  const v = Number(document.getElementById("energie").value);
+  document.getElementById("energie-wert").textContent = v;
+  document.getElementById("energie-tip").textContent =
+    v <= 4 ? "Wenig Energie: heute nur 1 Pflicht-Task, den Rest großzügig verschieben."
+    : v <= 7 ? "Mittlere Energie: 2–3 Prioritäten sind realistisch."
+    : "Gute Energie: nutze den Vormittag für das Schwerste.";
+  autoSave();
+}
+
+/* ---------- BRAIN DUMP ---------- */
+function addBD() {
+  const input = document.getElementById("bd-input");
+  if (!input.value.trim()) return;
+  data.braindump.unshift({ text: input.value.trim(), kat: "heute", done: false });
+  input.value = "";
+  renderBD();
+  autoSave();
+}
+function moveBD(i, kat) { data.braindump[i].kat = kat; renderBD(); autoSave(); }
+function toggleBD(i) { data.braindump[i].done = !data.braindump[i].done; renderBD(); autoSave(); }
+function delBD(i) { data.braindump.splice(i, 1); renderBD(); autoSave(); }
+
+function renderBD() {
+  KATEGORIEN.forEach(function(kat) {
+    var container = document.getElementById("bd-kat-" + kat.key);
+    var items = data.braindump.map(function(e, i) { return { e: e, i: i }; }).filter(function(x) { return x.e.kat === kat.key; });
+    var html = '<span class="chip ' + kat.key + '">' + kat.label + " (" + items.length + ")</span>";
+    if (items.length === 0) {
+      html += '<p class="hint">Noch nichts hier.</p>';
+    } else {
+      html += items.map(function(x) {
+        return '<div class="item ' + (x.e.done ? "done" : "") + '">' +
+          '<input type="checkbox" ' + (x.e.done ? "checked" : "") + ' onchange="toggleBD(' + x.i + ')">' +
+          '<span class="txt"></span>' +
+          '<select onchange="moveBD(' + x.i + ',this.value)">' +
+            KATEGORIEN.map(function(k) { return '<option value="' + k.key + '" ' + (k.key === x.e.kat ? "selected" : "") + ">" + k.label + "</option>"; }).join("") +
+          "</select>" +
+          '<button class="del" onclick="delBD(' + x.i + ')">✕</button>' +
+        "</div>";
+      }).join("");
+    }
+    container.innerHTML = html;
+    var spans = container.querySelectorAll(".item .txt");
+    items.forEach(function(x, idx) { spans[idx].textContent = x.e.text; });
+  });
+}
+
+/* ---------- FOKUS ---------- */
+function toggleFokus() {
+  laufend = !laufend;
+  document.getElementById("fokus-btn").textContent = laufend ? "Pause" : "Start";
+  if (laufend) {
+    timerInterval = setInterval(function() {
+      sekunden--;
+      renderTimer();
+      if (sekunden <= 0) {
+        clearInterval(timerInterval);
+        laufend = false;
+        document.getElementById("fokus-btn").textContent = "Start";
+        document.getElementById("fokus-fertig").classList.remove("hidden");
+      }
+    }, 1000);
+  } else {
+    clearInterval(timerInterval);
+  }
+}
+function resetFokus() {
+  clearInterval(timerInterval);
+  laufend = false;
+  sekunden = 25 * 60;
+  document.getElementById("fokus-btn").textContent = "Start";
+  document.getElementById("fokus-fertig").classList.add("hidden");
+  renderTimer();
+}
+function renderTimer() {
+  var mm = String(Math.floor(sekunden / 60)).padStart(2, "0");
+  var ss = String(sekunden % 60).padStart(2, "0");
+  document.getElementById("timer").textContent = mm + ":" + ss;
+  document.getElementById("timer-bar").style.width = ((25 * 60 - sekunden) / (25 * 60) * 100) + "%";
+}
+
+/* ---------- PARALYSE ---------- */
+var aktuelleAufgabe = null;
+function wuerfeln() {
+  var next = PARALYSE_TASKS[Math.floor(Math.random() * PARALYSE_TASKS.length)];
+  if (next === aktuelleAufgabe) next = PARALYSE_TASKS[(PARALYSE_TASKS.indexOf(next) + 1) % PARALYSE_TASKS.length];
+  aktuelleAufgabe = next;
+  document.getElementById("paralyse-task").textContent = next;
+  document.getElementById("paralyse-done").classList.remove("hidden");
+}
+function paralyseDone() {
+  data.paralyseCount = (data.paralyseCount || 0) + 1;
+  aktuelleAufgabe = null;
+  document.getElementById("paralyse-task").textContent = "";
+  document.getElementById("paralyse-done").classList.add("hidden");
+  document.getElementById("paralyse-count").textContent =
+    "Heute schon " + data.paralyseCount + "× aus der Paralyse geholt 💪";
+  autoSave();
+}
+
+/* ---------- RENDER & SYNCHRONISATION ---------- */
+function collectFromUI() {
+  data.energie = Number(document.getElementById("energie").value);
+  data.prios = [0, 1, 2].map(function(i) { return document.getElementById("prio" + i).value; });
+  data.fokusZiel = document.getElementById("fokus-ziel").value;
+}
+
+function renderAll() {
+  document.getElementById("energie").value = data.energie || 5;
+  onEnergie();
+  data.prios.forEach(function(p, i) { document.getElementById("prio" + i).value = p || ""; });
+  document.getElementById("fokus-ziel").value = data.fokusZiel || "";
+  if (data.paralyseCount) document.getElementById("paralyse-count").textContent =
+    "Heute schon " + data.paralyseCount + "× aus der Paralyse geholt 💪";
+  data.braindump = data.braindump || [];
+  renderBD();
+  renderTimer();
+}
+</scrip
