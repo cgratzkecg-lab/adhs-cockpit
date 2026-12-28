@@ -267,4 +267,203 @@ async function findFile() {
 async function loadData() {
   fileId = await findFile();
   if (!fileId) return; /* noch keine Daten */
-  const r = await api("https://www
+  const r = await api("https://www.googleapis.com/drive/v3/files/" + fileId + "?alt=media");
+  const j = await r.json();
+  data = Object.assign(data, j);
+}
+
+async function saveData() {
+  setStatus("Speichert in Google…");
+  try {
+    const body = JSON.stringify(data);
+    if (!fileId) {
+      const meta = { name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" };
+      const form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+      form.append("file", new Blob([body], { type: "application/json" }));
+      const r = await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", { method: "POST", body: form });
+      const j = await r.json();
+      fileId = j.id;
+    } else {
+      await api("https://www.googleapis.com/upload/drive/v3/files/" + fileId + "?uploadType=media", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: body,
+      });
+    }
+    setStatus("Gespeichert ✓", 2500);
+  } catch (e) {
+    setStatus("Fehler beim Speichern: " + e.message, 4000);
+  }
+}
+
+function autoSave() {
+  collectFromUI();
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveData, 800);
+}
+
+/* ---------- APP START ---------- */
+async function startApp() {
+  document.getElementById("login-view").classList.add("hidden");
+  document.getElementById("app-view").classList.remove("hidden");
+  document.getElementById("status-bar").classList.remove("hidden");
+  setStatus("Lädt Daten aus Google…");
+  try {
+    await loadData();
+  } catch (e) {
+    setStatus("Fehler beim Laden: " + e.message, 4000);
+  }
+  try {
+    const r = await api("https://www.googleapis.com/oauth2/v3/userinfo");
+    const j = await r.json();
+    document.getElementById("user-name").textContent = "Angemeldet als " + (j.email || "");
+  } catch (e) {}
+  renderAll();
+  setStatus("Verbunden mit deinem Google-Konto ✓", 3000);
+}
+
+/* Beim Laden: Google-Rückkehr oder gespeicherte Sitzung prüfen */
+(function init() {
+  const justLoggedIn = handleRedirect();
+  if (justLoggedIn || getStoredToken()) {
+    startApp();
+  }
+})();
+
+function setStatus(text, hideAfter) {
+  const el = document.getElementById("status-text");
+  el.textContent = text;
+  if (hideAfter) setTimeout(function() { if (el.textContent === text) el.textContent = "Verbunden mit deinem Google-Konto"; }, hideAfter);
+}
+
+function showTab(tab) {
+  document.querySelectorAll("nav button").forEach(function(b) { b.classList.toggle("active", b.dataset.tab === tab); });
+  ["tagesstart", "braindump", "fokus", "paralyse"].forEach(function(t) {
+    document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+  });
+}
+
+/* ---------- TAGESSTART ---------- */
+function onEnergie() {
+  var v = Number(document.getElementById("energie").value);
+  document.getElementById("energie-wert").textContent = v;
+  document.getElementById("energie-tip").textContent =
+    v <= 4 ? "Wenig Energie: heute nur 1 Pflicht-Task, den Rest großzügig verschieben."
+    : v <= 7 ? "Mittlere Energie: 2–3 Prioritäten sind realistisch."
+    : "Gute Energie: nutze den Vormittag für das Schwerste.";
+  autoSave();
+}
+
+/* ---------- BRAIN DUMP ---------- */
+function addBD() {
+  var input = document.getElementById("bd-input");
+  if (!input.value.trim()) return;
+  data.braindump.unshift({ text: input.value.trim(), kat: "heute", done: false });
+  input.value = "";
+  renderBD();
+  autoSave();
+}
+function moveBD(i, kat) { data.braindump[i].kat = kat; renderBD(); autoSave(); }
+function toggleBD(i) { data.braindump[i].done = !data.braindump[i].done; renderBD(); autoSave(); }
+function delBD(i) { data.braindump.splice(i, 1); renderBD(); autoSave(); }
+
+function renderBD() {
+  KATEGORIEN.forEach(function(kat) {
+    var container = document.getElementById("bd-kat-" + kat.key);
+    var items = data.braindump.map(function(e, i) { return { e: e, i: i }; }).filter(function(x) { return x.e.kat === kat.key; });
+    var html = '<span class="chip ' + kat.key + '">' + kat.label + " (" + items.length + ")</span>";
+    if (items.length === 0) {
+      html += '<p class="hint">Noch nichts hier.</p>';
+    } else {
+      html += items.map(function(x) {
+        return '<div class="item ' + (x.e.done ? "done" : "") + '">' +
+          '<input type="checkbox" ' + (x.e.done ? "checked" : "") + ' onchange="toggleBD(' + x.i + ')">' +
+          '<span class="txt"></span>' +
+          '<select onchange="moveBD(' + x.i + ',this.value)">' +
+            KATEGORIEN.map(function(k) { return '<option value="' + k.key + '" ' + (k.key === x.e.kat ? "selected" : "") + ">" + k.label + "</option>"; }).join("") +
+          "</select>" +
+          '<button class="del" onclick="delBD(' + x.i + ')">✕</button>' +
+        "</div>";
+      }).join("");
+    }
+    container.innerHTML = html;
+    var spans = container.querySelectorAll(".item .txt");
+    items.forEach(function(x, idx) { spans[idx].textContent = x.e.text; });
+  });
+}
+
+/* ---------- FOKUS ---------- */
+function toggleFokus() {
+  laufend = !laufend;
+  document.getElementById("fokus-btn").textContent = laufend ? "Pause" : "Start";
+  if (laufend) {
+    timerInterval = setInterval(function() {
+      sekunden--;
+      renderTimer();
+      if (sekunden <= 0) {
+        clearInterval(timerInterval);
+        laufend = false;
+        document.getElementById("fokus-btn").textContent = "Start";
+        document.getElementById("fokus-fertig").classList.remove("hidden");
+      }
+    }, 1000);
+  } else {
+    clearInterval(timerInterval);
+  }
+}
+function resetFokus() {
+  clearInterval(timerInterval);
+  laufend = false;
+  sekunden = 25 * 60;
+  document.getElementById("fokus-btn").textContent = "Start";
+  document.getElementById("fokus-fertig").classList.add("hidden");
+  renderTimer();
+}
+function renderTimer() {
+  var mm = String(Math.floor(sekunden / 60)).padStart(2, "0");
+  var ss = String(sekunden % 60).padStart(2, "0");
+  document.getElementById("timer").textContent = mm + ":" + ss;
+  document.getElementById("timer-bar").style.width = ((25 * 60 - sekunden) / (25 * 60) * 100) + "%";
+}
+
+/* ---------- PARALYSE ---------- */
+var aktuelleAufgabe = null;
+function wuerfeln() {
+  var next = PARALYSE_TASKS[Math.floor(Math.random() * PARALYSE_TASKS.length)];
+  if (next === aktuelleAufgabe) next = PARALYSE_TASKS[(PARALYSE_TASKS.indexOf(next) + 1) % PARALYSE_TASKS.length];
+  aktuelleAufgabe = next;
+  document.getElementById("paralyse-task").textContent = next;
+  document.getElementById("paralyse-done").classList.remove("hidden");
+}
+function paralyseDone() {
+  data.paralyseCount = (data.paralyseCount || 0) + 1;
+  aktuelleAufgabe = null;
+  document.getElementById("paralyse-task").textContent = "";
+  document.getElementById("paralyse-done").classList.add("hidden");
+  document.getElementById("paralyse-count").textContent =
+    "Heute schon " + data.paralyseCount + "× aus der Paralyse geholt 💪";
+  autoSave();
+}
+
+/* ---------- RENDER & SYNCHRONISATION ---------- */
+function collectFromUI() {
+  data.energie = Number(document.getElementById("energie").value);
+  data.prios = [0, 1, 2].map(function(i) { return document.getElementById("prio" + i).value; });
+  data.fokusZiel = document.getElementById("fokus-ziel").value;
+}
+
+function renderAll() {
+  document.getElementById("energie").value = data.energie || 5;
+  onEnergie();
+  data.prios.forEach(function(p, i) { document.getElementById("prio" + i).value = p || ""; });
+  document.getElementById("fokus-ziel").value = data.fokusZiel || "";
+  if (data.paralyseCount) document.getElementById("paralyse-count").textContent =
+    "Heute schon " + data.paralyseCount + "× aus der Paralyse geholt 💪";
+  data.braindump = data.braindump || [];
+  renderBD();
+  renderTimer();
+}
+</script>
+</body>
+</html>
