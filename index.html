@@ -80,8 +80,20 @@
     <button data-tab="paralyse" onclick="showTab('paralyse')">⚡ Paralyse</button>
   </nav>
 
+  <!-- HEUTE -->
+  <section id="tab-heute">
+    <div class="card">
+      <h2>📅 Deine heutigen Termine</h2>
+      <div id="heute-termine"><p class="hint">Lädt…</p></div>
+    </div>
+    <div class="card">
+      <h2>✉️ Neue Mails (letzte 24 Std.)</h2>
+      <div id="heute-mails"><p class="hint">Lädt…</p></div>
+    </div>
+  </section>
+
   <!-- TAGESSTART -->
-  <section id="tab-tagesstart">
+  <section id="tab-tagesstart" class="hidden">
     <div class="card">
       <h2>Wie ist deine Energie heute?</h2>
       <div class="row">
@@ -324,6 +336,7 @@ async function startApp() {
   }
   document.getElementById("user-name").textContent = "Mit Google verbunden";
   renderAll();
+  loadHeute();
   setStatus("Verbunden mit deinem Google-Konto ✓", 3000);
 }
 
@@ -448,6 +461,77 @@ function paralyseDone() {
   document.getElementById("paralyse-count").textContent =
     "Heute schon " + data.paralyseCount + "× aus der Paralyse geholt 💪";
   autoSave();
+}
+
+/* ---------- HEUTE: KALENDER + MAILS ---------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function loadHeute() {
+  loadTermine();
+  loadMails();
+}
+
+async function loadTermine() {
+  const el = document.getElementById("heute-termine");
+  try {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const end = new Date(start); end.setDate(end.getDate() + 1);
+    const url = "https://www.googleapis.com/calendar/v3/calendars/primary/events" +
+      "?timeMin=" + encodeURIComponent(start.toISOString()) +
+      "&timeMax=" + encodeURIComponent(end.toISOString()) +
+      "&singleEvents=true&orderBy=startTime";
+    const r = await api(url);
+    const j = await r.json();
+    const items = j.items || [];
+    if (!items.length) {
+      el.innerHTML = '<p class="hint">Heute keine Termine 🎉</p>';
+      return;
+    }
+    el.innerHTML = items.map(function(ev) {
+      let when = "Ganztägig";
+      if (ev.start && ev.start.dateTime) {
+        when = new Date(ev.start.dateTime).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+      }
+      return '<div class="item"><span class="txt"><strong>' + esc(when) + "</strong> · " + esc(ev.summary || "(ohne Titel)") + "</span></div>";
+    }).join("");
+  } catch (e) {
+    el.innerHTML = '<p class="hint">Kalender konnte nicht geladen werden.</p>';
+  }
+}
+
+async function loadMails() {
+  const el = document.getElementById("heute-mails");
+  try {
+    const r = await api("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=newer_than:1d");
+    const j = await r.json();
+    const msgs = j.messages || [];
+    if (!msgs.length) {
+      el.innerHTML = '<p class="hint">Keine neuen Mails der letzten 24 Std. 📭</p>';
+      return;
+    }
+    const details = await Promise.all(msgs.map(function(m) {
+      return api("https://gmail.googleapis.com/gmail/v1/users/me/messages/" + m.id +
+        "?format=metadata&metadataHeaders=Subject&metadataHeaders=From")
+        .then(function(rr) { return rr.json(); })
+        .catch(function() { return null; });
+    }));
+    el.innerHTML = details.filter(Boolean).map(function(m) {
+      const headers = (m.payload && m.payload.headers) || [];
+      function h(name) {
+        const x = headers.find(function(hh) { return hh.name === name; });
+        return x ? x.value : "";
+      }
+      return '<div class="item"><span class="txt"><strong>' + esc(h("Subject") || "(Kein Betreff)") +
+        '</strong><br><span class="hint" style="margin:0">' + esc(h("From")) + "</span></span></div>";
+    }).join("");
+  } catch (e) {
+    el.innerHTML = '<p class="hint">Mails konnten nicht geladen werden.</p>';
+  }
 }
 
 /* ---------- RENDER & SYNCHRONISATION ---------- */
