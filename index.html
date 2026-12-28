@@ -242,16 +242,23 @@ function signOut() {
   location.reload();
 }
 
+function showLogin(message) {
+  document.getElementById("app-view").classList.add("hidden");
+  document.getElementById("status-bar").classList.add("hidden");
+  document.getElementById("login-view").classList.remove("hidden");
+  if (message) document.getElementById("login-error").textContent = message;
+}
+
 async function api(url, options) {
   options = options || {};
-  let token = getStoredToken();
-  if (!token) { signIn(); throw new Error("Bitte neu anmelden."); }
+  var token = getStoredToken();
+  if (!token) { showLogin("Bitte melde dich mit Google an."); throw new Error("Nicht angemeldet."); }
   options.headers = Object.assign(options.headers || {}, { Authorization: "Bearer " + token });
   const r = await fetch(url, options);
   if (r.status === 401) {
     localStorage.removeItem("gtoken");
-    signIn();
-    throw new Error("Sitzung abgelaufen, Weiterleitung zu Google…");
+    showLogin("Deine Sitzung ist abgelaufen. Bitte melde dich kurz erneut an.");
+    throw new Error("Sitzung abgelaufen.");
   }
   if (!r.ok) throw new Error("Google API Fehler: " + r.status);
   return r;
@@ -314,11 +321,7 @@ async function startApp() {
   } catch (e) {
     setStatus("Fehler beim Laden: " + e.message, 4000);
   }
-  try {
-    const r = await api("https://www.googleapis.com/oauth2/v3/userinfo");
-    const j = await r.json();
-    document.getElementById("user-name").textContent = "Angemeldet als " + (j.email || "");
-  } catch (e) {}
+  document.getElementById("user-name").textContent = "Mit Google verbunden";
   renderAll();
   setStatus("Verbunden mit deinem Google-Konto ✓", 3000);
 }
