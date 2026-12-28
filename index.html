@@ -73,7 +73,8 @@
     <p class="sub" id="user-name"></p>
   </header>
   <nav>
-    <button data-tab="tagesstart" class="active" onclick="showTab('tagesstart')">☀️ Tagesstart</button>
+    <button data-tab="heute" class="active" onclick="showTab('heute')">📅 Heute</button>
+    <button data-tab="tagesstart" onclick="showTab('tagesstart')">☀️ Tagesstart</button>
     <button data-tab="braindump" onclick="showTab('braindump')">🧺 Brain Dump</button>
     <button data-tab="fokus" onclick="showTab('fokus')">🎯 Fokus</button>
     <button data-tab="paralyse" onclick="showTab('paralyse')">⚡ Paralyse</button>
@@ -153,7 +154,7 @@
  * KONFIGURATION
  * ============================================================ */
 const CLIENT_ID = "306074667431-umakbphtr4pkcb6tl7635m5ibs7shc2h.apps.googleusercontent.com";
-const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+const SCOPE = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly";
 const FILE_NAME = "cockpit-data.json";
 /* Die Weiterleitungs-Adresse muss in der Google Cloud Console
    unter "Zulässige Weiterleitungs-URIs" eingetragen sein:
@@ -342,7 +343,7 @@ function setStatus(text, hideAfter) {
 
 function showTab(tab) {
   document.querySelectorAll("nav button").forEach(function(b) { b.classList.toggle("active", b.dataset.tab === tab); });
-  ["tagesstart", "braindump", "fokus", "paralyse"].forEach(function(t) {
+  ["heute", "tagesstart", "braindump", "fokus", "paralyse"].forEach(function(t) {
     document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
   });
 }
