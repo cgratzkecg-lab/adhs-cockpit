@@ -192,6 +192,7 @@ let saveTimeout = null;
 let timerInterval = null;
 let sekunden = 25 * 60;
 let laufend = false;
+let rendering = false;
 
 /* ---------- GOOGLE ANMELDUNG (Implicit Flow, handy-tauglich) ---------- */
 function getStoredToken() {
@@ -318,6 +319,7 @@ async function saveData() {
 }
 
 function autoSave() {
+  if (rendering) return; /* beim Laden nicht speichern! */
   collectFromUI();
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(saveData, 800);
@@ -542,6 +544,7 @@ function collectFromUI() {
 }
 
 function renderAll() {
+  rendering = true;
   document.getElementById("energie").value = data.energie || 5;
   onEnergie();
   data.prios.forEach(function(p, i) { document.getElementById("prio" + i).value = p || ""; });
@@ -551,6 +554,7 @@ function renderAll() {
   data.braindump = data.braindump || [];
   renderBD();
   renderTimer();
+  rendering = false;
 }
 </script>
 </body>
