@@ -130,7 +130,15 @@
   <section id="tab-fokus" class="hidden">
     <div class="card center">
       <h2>Ein Ziel, 25 Minuten.</h2>
-      <input type="text" id="fokus-ziel" placeholder="Woran arbeitest du in den nächsten 25 Min?" style="margin-bottom:14px" oninput="autoSave()">
+      <input type="text" id="fokus-ziel" placeholder="Woran arbeitest du gerade?" style="margin-bottom:14px" oninput="autoSave()">
+      <div class="row" style="justify-content:center; margin-bottom:14px">
+        <select id="fokus-dauer" onchange="dauerGewaehlt()" style="border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;font-size:.95rem">
+          <option value="5">5 Minuten</option>
+          <option value="10">10 Minuten</option>
+          <option value="15">15 Minuten</option>
+          <option value="25" selected>25 Minuten</option>
+        </select>
+      </div>
       <div class="timer" id="timer">25:00</div>
       <div class="bar"><div id="timer-bar" style="width:0%"></div></div>
       <div class="row" style="justify-content:center">
@@ -187,10 +195,11 @@ const PARALYSE_TASKS = [
 ];
 
 let fileId = null;
-let data = { energie: 5, prios: ["", "", ""], braindump: [], fokusZiel: "", paralyseCount: 0 };
+let data = { energie: 5, prios: ["", "", ""], braindump: [], fokusZiel: "", fokusDauer: 25, paralyseCount: 0 };
 let saveTimeout = null;
 let timerInterval = null;
 let sekunden = 25 * 60;
+let gesamtSekunden = 25 * 60;
 let laufend = false;
 let rendering = false;
 
@@ -431,10 +440,21 @@ function toggleFokus() {
     clearInterval(timerInterval);
   }
 }
+function dauerGewaehlt() {
+  clearInterval(timerInterval);
+  laufend = false;
+  document.getElementById("fokus-btn").textContent = "Start";
+  document.getElementById("fokus-fertig").classList.add("hidden");
+  gesamtSekunden = Number(document.getElementById("fokus-dauer").value) * 60;
+  sekunden = gesamtSekunden;
+  renderTimer();
+  autoSave();
+}
+
 function resetFokus() {
   clearInterval(timerInterval);
   laufend = false;
-  sekunden = 25 * 60;
+  sekunden = gesamtSekunden;
   document.getElementById("fokus-btn").textContent = "Start";
   document.getElementById("fokus-fertig").classList.add("hidden");
   renderTimer();
@@ -443,7 +463,7 @@ function renderTimer() {
   var mm = String(Math.floor(sekunden / 60)).padStart(2, "0");
   var ss = String(sekunden % 60).padStart(2, "0");
   document.getElementById("timer").textContent = mm + ":" + ss;
-  document.getElementById("timer-bar").style.width = ((25 * 60 - sekunden) / (25 * 60) * 100) + "%";
+  document.getElementById("timer-bar").style.width = ((gesamtSekunden - sekunden) / gesamtSekunden * 100) + "%";
 }
 
 /* ---------- PARALYSE ---------- */
@@ -541,6 +561,7 @@ function collectFromUI() {
   data.energie = Number(document.getElementById("energie").value);
   data.prios = [0, 1, 2].map(function(i) { return document.getElementById("prio" + i).value; });
   data.fokusZiel = document.getElementById("fokus-ziel").value;
+  data.fokusDauer = Number(document.getElementById("fokus-dauer").value);
 }
 
 function renderAll() {
@@ -549,6 +570,10 @@ function renderAll() {
   onEnergie();
   data.prios.forEach(function(p, i) { document.getElementById("prio" + i).value = p || ""; });
   document.getElementById("fokus-ziel").value = data.fokusZiel || "";
+  const dauer = data.fokusDauer || 25;
+  document.getElementById("fokus-dauer").value = dauer;
+  gesamtSekunden = dauer * 60;
+  sekunden = gesamtSekunden;
   if (data.paralyseCount) document.getElementById("paralyse-count").textContent =
     "Heute schon " + data.paralyseCount + "× aus der Paralyse geholt 💪";
   data.braindump = data.braindump || [];
